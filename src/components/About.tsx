@@ -8,8 +8,8 @@ const PHOTOS = [
   { src: "https://res.cloudinary.com/ds2uw5gcw/image/upload/v1782987796/know%20me/photos/ms_qkhpiq.jpg", label: "Microsoft GitTogether", where: "Mumbai, 2025" },
   { src: "https://res.cloudinary.com/ds2uw5gcw/image/upload/v1782987796/know%20me/photos/aws_fikp28.jpg", label: "AWS Summit", where: "Mumbai, 2025" },
   { src: "https://res.cloudinary.com/ds2uw5gcw/image/upload/v1782987796/know%20me/photos/ccd25_xji8tt.jpg", label: "Google Cloud Community Days", where: "Mumbai, 2025" },
-  { src: "https://res.cloudinary.com/ds2uw5gcw/image/upload/v1782987796/know%20me/photos/next_j02zzm.jpg", label: "Next.js Summit", where: "2024" },
-  { src: "https://res.cloudinary.com/ds2uw5gcw/image/upload/v1782987796/know%20me/photos/dsaclub_fzgcjx.jpg", label: "Teaching at DSA Club", where: "Thane, 2024" },
+  { src: "https://res.cloudinary.com/ds2uw5gcw/image/upload/v1782987796/know%20me/photos/next_j02zzm.jpg", label: ".next Summit", where: "Mumbai, 2024" },
+  { src: "https://res.cloudinary.com/ds2uw5gcw/image/upload/v1782987796/know%20me/photos/dsaclub_fzgcjx.jpg", label: "Teaching at DSA Club", where: "Worli , 2024" },
 ];
 
 // One idea per screen. [brackets] mark the phrase that carries the colour.
