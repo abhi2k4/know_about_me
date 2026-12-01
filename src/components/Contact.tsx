@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import emailjs from "@emailjs/browser";
 import { toast } from "sonner";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import { ArrowUpRight, Check, Copy } from "lucide-react";
-import SectionLabel from "@/components/SectionLabel";
+import { Sheet, Eyebrow } from "@/components/revamp/Sheet";
 import LocalTime from "@/components/LocalTime";
 import Magnetic from "@/components/Magnetic";
 import { copyEmail } from "@/components/CommandMenu";
@@ -20,7 +20,7 @@ const BlankField = ({
   placeholder,
   ...props
 }: Omit<React.InputHTMLAttributes<HTMLInputElement>, "onChange"> & { value: string; onChange: (v: string) => void }) => (
-  <span className="relative inline-block max-w-full align-baseline font-serif italic">
+  <span className="relative inline-block max-w-full align-baseline font-display font-semibold">
     <span aria-hidden className="invisible whitespace-pre px-0.5">
       {value || placeholder}
     </span>
@@ -29,7 +29,7 @@ const BlankField = ({
       value={value}
       placeholder={placeholder}
       onChange={(e) => onChange(e.target.value)}
-      className="absolute inset-0 w-full border-b border-white/20 bg-transparent px-0.5 text-[#f0eadd] outline-none transition-colors placeholder:text-white/20 focus:border-[#f0eadd]"
+      className="absolute inset-0 w-full border-b-2 border-dashed border-bone/35 bg-transparent px-0.5 text-bone outline-none transition-colors placeholder:text-bone/35 focus:border-solid focus:border-butter"
     />
   </span>
 );
@@ -42,6 +42,11 @@ const Contact = () => {
   const [details, setDetails] = useState("");
   const [status, setStatus] = useState<Status>("idle");
   const [copied, setCopied] = useState(false);
+  const headRef = useRef<HTMLHeadingElement>(null);
+  const reduceMotion = useReducedMotion();
+  const { scrollYProgress } = useScroll({ target: headRef, offset: ["start end", "center 45%"] });
+  const lineA = useTransform(scrollYProgress, [0, 1], [reduceMotion ? 0 : -220, 0]);
+  const lineB = useTransform(scrollYProgress, [0, 1], [reduceMotion ? 0 : 220, 0]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -85,21 +90,22 @@ const Contact = () => {
   };
 
   return (
-    <section id="contact" className="relative w-full overflow-hidden bg-[#040404] px-5 pb-24 pt-24 sm:px-8 md:pb-32 md:pt-36">
-      {/* Warm ember glow anchoring the final section */}
-      <div className="pointer-events-none absolute -right-[20%] top-[8%] h-[55%] w-[70%] rounded-[100%] bg-[#B6443A]/[0.13] blur-[140px]" />
+    <Sheet id="contact" tone="cobalt" roundBottom>
+      <div className="relative px-5 pb-28 pt-24 sm:px-10 md:pb-36 md:pt-36">
+        <Eyebrow tone="bone" note="usually replies within a day">Contact</Eyebrow>
 
-      <div className="relative">
-        <SectionLabel index="06">Contact</SectionLabel>
-        <h2 className="mt-8 text-[clamp(3rem,10vw,10rem)] font-semibold leading-[0.85] tracking-[-0.06em] text-white">
-          Let's build
-          <br />
-          something <span className="font-serif font-normal italic text-[#f0eadd]">real.</span>
+        <h2 ref={headRef} className="mt-10 font-display text-[clamp(3.4rem,12vw,12.5rem)] font-semibold leading-[0.84] tracking-[-0.06em] md:mt-14">
+          <motion.span style={{ x: lineA }} className="block">
+            Let's build
+          </motion.span>
+          <motion.span style={{ x: lineB }} className="block md:pl-[12vw]">
+            something <span className="text-butter">real.</span>
+          </motion.span>
         </h2>
 
-        <div className="mt-16 grid gap-16 lg:mt-24 lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)] lg:gap-20">
-          <form onSubmit={handleSubmit} className="max-w-3xl">
-            <p className="text-[clamp(1.35rem,2.6vw,2.25rem)] leading-[1.75] tracking-[-0.02em] text-white/45">
+        <div className="mt-20 grid grid-cols-1 gap-16 lg:mt-28 lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)] lg:gap-20">
+          <form onSubmit={handleSubmit} className="min-w-0 max-w-3xl">
+            <p className="text-[clamp(1.35rem,2.6vw,2.25rem)] font-medium leading-[1.8] tracking-[-0.02em] text-bone/60">
               Hi Abhishek, I'm{" "}
               <BlankField name="name" required value={name} onChange={setName} placeholder="your name" autoComplete="name" aria-label="Your name" />{" "}
               from{" "}
@@ -113,7 +119,7 @@ const Contact = () => {
                       aria-checked={topic === t}
                       onClick={() => setTopic(t)}
                       className={`rounded-md transition-colors ${
-                        topic === t ? "bg-[#f0eadd] px-1.5 font-serif italic text-black" : "text-white/30 hover:text-white/70"
+                        topic === t ? "-rotate-1 rounded-md bg-butter px-2 font-display font-semibold text-ink" : "text-bone/40 underline decoration-bone/20 underline-offset-4 hover:text-bone"
                       }`}
                     >
                       {t}
@@ -137,13 +143,13 @@ const Contact = () => {
             </p>
 
             <label className="mt-10 block">
-              <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-white/35">Anything else? (optional)</span>
+              <span className="text-[13px] text-bone/60">Anything else? (optional)</span>
               <textarea
                 value={details}
                 onChange={(e) => setDetails(e.target.value)}
                 rows={3}
                 placeholder="Links, the role, the problem you're solving…"
-                className="mt-3 w-full resize-none rounded-2xl border border-white/10 bg-white/[0.02] p-4 text-[15px] text-white outline-none transition-colors placeholder:text-white/25 focus:border-white/30"
+                className="mt-3 w-full resize-none rounded-2xl border border-bone/20 bg-white/[0.06] p-4 text-[15px] text-bone outline-none transition-colors placeholder:text-bone/40 focus:border-bone/60"
               />
             </label>
 
@@ -152,7 +158,7 @@ const Contact = () => {
                 <button
                   type="submit"
                   disabled={status !== "idle"}
-                  className="group relative flex h-14 items-center gap-3 overflow-hidden rounded-full bg-[#f0eadd] pl-6 pr-2 text-[15px] font-semibold text-black transition-colors hover:bg-white disabled:cursor-default"
+                  className="group relative flex h-14 items-center gap-3 overflow-hidden rounded-full bg-bone pl-6 pr-2 text-[15px] font-semibold text-ink transition-colors hover:bg-butter disabled:cursor-default"
                 >
                   <span className="relative h-5 overflow-hidden">
                     <AnimatePresence mode="popLayout" initial={false}>
@@ -168,7 +174,7 @@ const Contact = () => {
                       </motion.span>
                     </AnimatePresence>
                   </span>
-                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-black text-[#f0eadd]">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-ink text-bone">
                     {status === "sent" ? (
                       <Check className="h-4 w-4" />
                     ) : (
@@ -180,25 +186,25 @@ const Contact = () => {
             </div>
           </form>
 
-          <aside className="flex flex-col gap-10">
+          <aside className="flex min-w-0 flex-col gap-10">
             <div>
-              <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-white/35">Or skip the form</p>
+              <p className="text-[13px] text-bone/60">Or skip the form</p>
               <button
                 onClick={onCopy}
-                className="group mt-3 flex w-full items-center justify-between gap-4 border-b border-white/15 pb-3 text-left transition-colors hover:border-white/50"
+                className="group mt-3 flex w-full items-center justify-between gap-4 border-b border-bone/25 pb-3 text-left transition-colors hover:border-bone"
               >
-                <span className="truncate text-lg font-medium tracking-tight text-white sm:text-xl">{EMAIL}</span>
-                <span className="flex shrink-0 items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-white/40 group-hover:text-white">
-                  {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+                <span className="truncate font-display text-xl font-medium sm:text-2xl">{EMAIL}</span>
+                <span className="flex shrink-0 items-center gap-1.5 font-code text-[10px] text-bone/60 group-hover:text-bone">
+                  {copied ? <Check className="h-3.5 w-3.5 text-butter" /> : <Copy className="h-3.5 w-3.5" />}
                   {copied ? "Copied" : "Copy"}
                 </span>
               </button>
             </div>
 
             <div>
-              <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-white/35">Local time</p>
-              <p className="mt-3 text-white/70">
-                It's <LocalTime seconds={false} className="text-white" /> in Mumbai. I usually reply within a day.
+              <p className="text-[13px] text-bone/60">Local time</p>
+              <p className="mt-3 text-bone/75">
+                It's <LocalTime seconds={false} className="font-display font-semibold text-bone" /> in Mumbai. I usually reply within a day.
               </p>
             </div>
 
@@ -209,13 +215,13 @@ const Contact = () => {
                     href={social.href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="group flex items-center justify-between border-b border-white/[0.07] py-3.5 text-white/60 transition-colors hover:text-white"
+                    className="group flex items-center justify-between border-b border-bone/15 py-3.5 text-bone/75 transition-all hover:pl-2 hover:text-bone"
                   >
                     <span className="flex items-center gap-3">
                       <social.icon className="h-4 w-4" />
                       {social.name}
                     </span>
-                    <span className="flex items-center gap-2 font-mono text-[11px] text-white/30 group-hover:text-white/60">
+                    <span className="flex items-center gap-2 font-code text-[11px] text-bone/45 group-hover:text-bone/80">
                       {social.handle}
                       <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
                     </span>
@@ -226,7 +232,7 @@ const Contact = () => {
           </aside>
         </div>
       </div>
-    </section>
+    </Sheet>
   );
 };
 

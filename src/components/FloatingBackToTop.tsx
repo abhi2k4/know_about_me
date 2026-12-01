@@ -34,7 +34,7 @@ export const FloatingBackToTop = () => {
       {isVisible && !isHome && (
         <motion.button
           onClick={scrollToTop}
-          className="fixed bottom-20 right-6 md:bottom-24 md:right-10 w-12 h-12 rounded-full bg-[#0c0c0c]/90 border border-white/10 text-white flex items-center justify-center z-50 backdrop-blur-md cursor-pointer transition-colors duration-300 hover:border-[#B6443A]/30 hover:bg-[#0f0a09] group"
+          className="fixed bottom-20 right-6 md:bottom-24 md:right-10 w-12 h-12 rounded-full bg-ink border border-bone/15 text-bone flex items-center justify-center z-50 cursor-pointer transition-colors duration-300 hover:border-bone/40 group"
           initial={{ opacity: 0, scale: 0.5 }}
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0, scale: 0.5 }}
@@ -55,7 +55,7 @@ export const FloatingBackToTop = () => {
               cx="24"
               cy="24"
               r="22"
-              className="stroke-[#B6443A] fill-none"
+              className="stroke-butter fill-none"
               strokeWidth="1.5"
               strokeLinecap="round"
               style={{

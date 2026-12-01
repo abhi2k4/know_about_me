@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
-  AnimatePresence,
   type MotionValue,
   motion,
   useMotionValue,
@@ -14,7 +13,6 @@ import Magnetic from "@/components/Magnetic";
 import { useGoToSection } from "@/hooks/useGoToSection";
 
 const NAME = "ABHISHEK";
-const FOCUS_AREAS = ["distributed systems", "full-stack platforms", "applied AI", "data pipelines", "developer tools"];
 const ease = [0.16, 1, 0.3, 1] as const;
 
 const useDepth = (sx: MotionValue<number>, sy: MotionValue<number>, amount: number) => ({
@@ -22,29 +20,41 @@ const useDepth = (sx: MotionValue<number>, sy: MotionValue<number>, amount: numb
   y: useTransform(sy, (v) => v * amount),
 });
 
-const RotatingWord = () => {
-  const [index, setIndex] = useState(0);
-  useEffect(() => {
-    const id = setInterval(() => setIndex((i) => (i + 1) % FOCUS_AREAS.length), 2600);
-    return () => clearInterval(id);
-  }, []);
+const HEAVY = 800;
+const LIGHT = 340;
 
-  return (
-    <span className="relative inline-flex h-[1.3em] overflow-hidden align-bottom">
-      <AnimatePresence mode="popLayout" initial={false}>
-        <motion.span
-          key={FOCUS_AREAS[index]}
-          initial={{ y: "100%", opacity: 0 }}
-          animate={{ y: "0%", opacity: 1 }}
-          exit={{ y: "-100%", opacity: 0 }}
-          transition={{ duration: 0.55, ease }}
-          className="whitespace-nowrap font-serif text-[1.15em] italic text-[#f0eadd]"
-        >
-          {FOCUS_AREAS[index]}
-        </motion.span>
-      </AnimatePresence>
-    </span>
+/** One letter of the name; its weight is driven by how close the cursor is. */
+const Letter = ({
+  letter,
+  index,
+  weight,
+  register,
+}: {
+  letter: string;
+  index: number;
+  weight: MotionValue<number>;
+  register: (el: HTMLSpanElement | null) => void;
+}) => (
+  <span className="inline-block overflow-hidden pb-[0.04em]">
+    <motion.span
+      ref={register}
+      className="inline-block"
+      style={{ fontWeight: weight }}
+      initial={{ y: "105%" }}
+      animate={{ y: "0%" }}
+      transition={{ duration: 1.1, ease, delay: 0.25 + index * 0.05 }}
+    >
+      {letter}
+    </motion.span>
+  </span>
+);
+
+const useLetterWeights = (count: number) => {
+  const springs = Array.from({ length: count }, () =>
+    // eslint-disable-next-line react-hooks/rules-of-hooks -- count is a constant
+    useSpring(HEAVY, { stiffness: 120, damping: 20, mass: 0.6 })
   );
+  return springs;
 };
 
 const Hero = () => {
@@ -62,11 +72,25 @@ const Hero = () => {
   const namePointer = useDepth(sx, sy, 10);
   const fgPointer = useDepth(sx, sy, 26);
 
+  // Letters near the cursor ease from heavy to light, as if the name gives way under it.
+  const weights = useLetterWeights(NAME.length);
+  const letterEls = useRef<(HTMLSpanElement | null)[]>([]);
+
   const onPointerMove = (e: React.PointerEvent) => {
     if (reduceMotion || e.pointerType !== "mouse") return;
     px.set(e.clientX / window.innerWidth - 0.5);
     py.set(e.clientY / window.innerHeight - 0.5);
+    const radius = window.innerWidth * 0.2;
+    letterEls.current.forEach((el, i) => {
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const d = Math.hypot(e.clientX - (r.left + r.width / 2), (e.clientY - (r.top + r.height / 2)) * 0.6);
+      const t = Math.max(0, 1 - d / radius);
+      weights[i].set(HEAVY - (HEAVY - LIGHT) * t * t * (3 - 2 * t));
+    });
   };
+
+  const onPointerLeave = () => weights.forEach((w) => w.set(HEAVY));
 
   // Scroll: the name sinks behind the person while the room pulls away.
   const { scrollYProgress } = useScroll({ target: sectionRef, offset: ["start start", "end start"] });
@@ -83,7 +107,8 @@ const Hero = () => {
       id="home"
       ref={sectionRef}
       onPointerMove={onPointerMove}
-      className="relative h-[100svh] min-h-[620px] overflow-hidden bg-[#040404]"
+      onPointerLeave={onPointerLeave}
+      className="relative h-[100svh] min-h-[620px] overflow-hidden bg-ink font-grotesk"
     >
       {/* Layer 1 — the room */}
       <motion.div style={{ y: bgScrollY }} className="absolute -inset-6 z-0">
@@ -117,19 +142,16 @@ const Hero = () => {
           <span className="sr-only">Abhishek Thormothe — Full Stack Software Engineer in Mumbai</span>
           <span
             aria-hidden
-            className="flex text-[19vw] font-extrabold leading-[0.8] tracking-[-0.065em] text-[#f0eadd] md:text-[17.5vw]"
+            className="flex font-display text-[18.5vw] leading-[0.8] tracking-[-0.06em] text-bone md:text-[16.5vw]"
           >
             {NAME.split("").map((letter, i) => (
-              <span key={i} className="inline-block overflow-hidden pb-[0.04em]">
-                <motion.span
-                  className="inline-block"
-                  initial={{ y: "105%" }}
-                  animate={{ y: "0%" }}
-                  transition={{ duration: 1.1, ease, delay: 0.25 + i * 0.05 }}
-                >
-                  {letter}
-                </motion.span>
-              </span>
+              <Letter
+                key={i}
+                letter={letter}
+                index={i}
+                weight={weights[i]}
+                register={(el) => (letterEls.current[i] = el)}
+              />
             ))}
           </span>
         </motion.h1>
@@ -160,66 +182,47 @@ const Hero = () => {
 
       {/* Grounding gradient + vignette */}
       <div className="pointer-events-none absolute inset-0 z-20 bg-[radial-gradient(120%_80%_at_50%_30%,transparent_40%,rgba(4,4,4,0.65)_100%)]" />
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[45%] bg-gradient-to-t from-[#040404] via-[#040404]/75 to-transparent" />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[45%] bg-gradient-to-t from-ink via-ink/75 to-transparent" />
 
       {/* Layer 4 — interface */}
       <motion.div
         style={{ opacity: uiOpacity }}
-        className="absolute inset-x-0 bottom-0 z-30 grid grid-cols-1 items-end gap-6 px-5 pb-8 sm:px-8 md:grid-cols-[1fr_auto_1fr] md:pb-10"
+        className="absolute inset-x-0 bottom-0 z-30 flex flex-col gap-7 px-5 pb-8 sm:px-10 md:flex-row md:items-end md:justify-between md:pb-10"
       >
         <motion.div
           initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.9, ease, delay: 0.9 }}
-          className="max-w-md"
+          className="max-w-[30rem]"
         >
-          <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/10 bg-black/30 px-3 py-1 backdrop-blur-md">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_10px_2px_rgba(52,211,153,0.6)]" />
-            <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/70">
-              Open to full-time SWE roles
-            </span>
-          </div>
-          <p className="text-[17px] leading-snug tracking-tight text-white/85 sm:text-xl">
-            Software engineer in Mumbai, building fast, honest software. Lately deep in <RotatingWord />
+          <p className="text-[13px] text-bone/55">Open to full-time engineering roles</p>
+          <p className="mt-2 text-[19px] font-medium leading-snug tracking-[-0.015em] text-bone sm:text-[22px]">
+            Software engineer in Mumbai. I build full-stack platforms, data systems and applied-AI products.
           </p>
         </motion.div>
-
-        <motion.button
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 1, delay: 1.4 }}
-          onClick={() => goToSection("about")}
-          className="group hidden flex-col items-center gap-2 font-mono text-[10px] uppercase tracking-[0.2em] text-white/40 transition-colors hover:text-white md:flex"
-        >
-          Scroll
-          <span className="relative h-10 w-px overflow-hidden bg-white/15">
-            <span className="absolute inset-x-0 top-0 h-1/2 animate-[scroll-cue_1.8s_cubic-bezier(0.65,0,0.35,1)_infinite] bg-white" />
-          </span>
-        </motion.button>
 
         <motion.div
           initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.9, ease, delay: 1.05 }}
-          className="flex items-center gap-2 md:justify-self-end"
+          className="flex items-center gap-6"
         >
           <Magnetic>
             <button
               onClick={() => goToSection("contact")}
-              className="group flex h-12 items-center gap-3 whitespace-nowrap rounded-full bg-[#f0eadd] pl-5 pr-1.5 text-sm font-semibold text-black transition-colors hover:bg-white"
+              className="group flex h-12 items-center gap-3 whitespace-nowrap rounded-full bg-bone pl-5 pr-1.5 text-[15px] font-semibold text-ink transition-colors hover:bg-butter"
             >
-              <span className="sm:hidden">Let's talk</span>
-              <span className="hidden sm:inline">Start a conversation</span>
-              <span className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-black text-[#f0eadd]">
+              Start a conversation
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-ink text-bone">
                 <ArrowUpRight className="h-4 w-4 transition-transform duration-500 group-hover:rotate-45" />
               </span>
             </button>
           </Magnetic>
           <button
             onClick={() => goToSection("projects")}
-            className="group flex h-12 items-center gap-2 whitespace-nowrap rounded-full border border-white/15 bg-black/30 px-5 text-sm font-medium text-white/80 backdrop-blur-md transition-colors hover:border-white/40 hover:text-white"
+            className="group flex items-center gap-1.5 whitespace-nowrap text-[15px] font-medium text-bone/75 underline decoration-bone/25 underline-offset-[6px] transition-colors hover:text-bone hover:decoration-bone"
           >
-            Selected work
+            See the work
             <ArrowDown className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-y-0.5" />
           </button>
         </motion.div>

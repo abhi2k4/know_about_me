@@ -4,7 +4,7 @@ import ProjectCarousel from "@/components/ProjectCarousel";
 import type { Project } from "@/hooks/useProjects";
 
 const Label = ({ children }: { children: React.ReactNode }) => (
-  <h3 className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#B6443A]">{children}</h3>
+  <h3 className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#FF7A5C]">{children}</h3>
 );
 
 const List = ({ items }: { items: string[] }) => (
@@ -30,7 +30,7 @@ const CaseStudyDialog = ({ project, onClose }: { project: Project | null; onClos
             <DialogDescription className="font-mono text-[10px] uppercase tracking-[0.18em] text-white/40">
               Case study
             </DialogDescription>
-            <DialogTitle className="mt-3 text-4xl font-semibold tracking-[-0.04em] text-white sm:text-6xl">
+            <DialogTitle className="mt-3 font-display text-4xl font-normal tracking-[-0.03em] text-white sm:text-6xl">
               {project.title}
             </DialogTitle>
             <p className="mt-4 max-w-2xl text-sm leading-relaxed text-white/60 sm:text-base">{project.description}</p>

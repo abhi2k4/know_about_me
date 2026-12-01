@@ -21,7 +21,7 @@ export const SECTIONS = [
   { id: "about", label: "About" },
   { id: "projects", label: "Work" },
   { id: "experience", label: "Journey" },
-  { id: "techstack", label: "Stack" },
+  { id: "techstack", label: "Toolkit" },
   { id: "services", label: "Capabilities" },
   { id: "contact", label: "Contact" },
 ];
