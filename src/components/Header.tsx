@@ -78,16 +78,22 @@ const Header = () => {
   // Sample whatever is painted under the identity block (on every page) and read its nearest data-tone.
   useEffect(() => {
     let frame = 0;
+    let last = 0;
     const sampleTone = () => {
       frame = 0;
+      last = performance.now();
       const under = document
         .elementsFromPoint(60, 40)
         .find((el) => !el.closest("header"))
         ?.closest<HTMLElement>("[data-tone]");
       setOnLight(under?.dataset.tone === "light");
     };
+    // Hit-testing forces layout, so sample at most ~8 times a second, plus once when scrolling settles.
+    let settle: ReturnType<typeof setTimeout>;
     const onScroll = () => {
-      if (!frame) frame = requestAnimationFrame(sampleTone);
+      clearTimeout(settle);
+      settle = setTimeout(sampleTone, 120);
+      if (!frame && performance.now() - last > 120) frame = requestAnimationFrame(sampleTone);
     };
     sampleTone();
     // Routes are lazy-loaded; sample again once the page has painted.
@@ -95,6 +101,7 @@ const Header = () => {
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
       clearTimeout(late);
+      clearTimeout(settle);
       window.removeEventListener("scroll", onScroll);
       cancelAnimationFrame(frame);
     };
@@ -162,7 +169,7 @@ const Header = () => {
           onBlur={(e) => {
             if (!e.currentTarget.contains(e.relatedTarget as Node)) setExpanded(false);
           }}
-          className="pointer-events-auto relative overflow-hidden border border-white/10 bg-[#0b0b0b]/85 shadow-[0_12px_40px_-12px_rgba(0,0,0,0.8)] backdrop-blur-xl"
+          className="pointer-events-auto relative overflow-hidden border border-white/10 bg-[#0b0b0b]/95 shadow-[0_12px_40px_-12px_rgba(0,0,0,0.8)] md:bg-[#0b0b0b]/85 md:backdrop-blur-xl"
           aria-label="Sections"
         >
           <AnimatePresence mode="popLayout" initial={false}>
@@ -251,7 +258,7 @@ const Header = () => {
           </a>
           <button
             onClick={() => setMenuOpen(true)}
-            className="flex h-9 items-center gap-2 rounded-full border border-white/10 bg-[#0b0b0b]/85 pl-3.5 pr-2 text-[13px] font-medium text-white/80 backdrop-blur-xl transition-colors hover:border-white/25 hover:text-white"
+            className="flex h-9 items-center gap-2 rounded-full border border-white/10 bg-[#0b0b0b]/95 pl-3.5 pr-2 text-[13px] font-medium text-white/80 md:bg-[#0b0b0b]/85 md:backdrop-blur-xl transition-colors hover:border-white/25 hover:text-white"
             aria-label="Open command menu"
           >
             Menu
