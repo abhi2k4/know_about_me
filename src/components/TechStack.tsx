@@ -1,343 +1,198 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion, useInView } from "framer-motion";
-import SectionLabel from "@/components/SectionLabel";
+import { Fragment, useMemo, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { ArrowUpRight } from "lucide-react";
+import { Sheet, Eyebrow, ease } from "@/components/revamp/Sheet";
+import CaseStudyDialog from "@/components/CaseStudyDialog";
+import { useProjects, type Project } from "@/hooks/useProjects";
+import { getOptimizedImageUrl } from "@/lib/cloudinary";
+import { splitTitle } from "@/lib/site";
 
-type Category = "backend" | "frontend" | "data" | "cloud" | "ai";
-
-interface TechSkill {
+interface Tool {
   name: string;
-  key: string;
-  category: Category;
-  icon: string;
-  description: string;
-  // Single-colour logos that need re-tinting to stay visible on a keycap.
-  mono?: boolean;
+  note: string;
+  /** Normalised tag spellings that count as evidence for this tool. */
+  match: string[];
 }
 
-const techSkills: TechSkill[] = [
-  { name: "Python", key: "P", category: "backend", icon: "https://cdn.simpleicons.org/python", description: "Core language" },
-  { name: "Django", key: "D", category: "backend", icon: "https://cdn.simpleicons.org/django/44B78B", description: "Web framework" },
-  { name: "FastAPI", key: "F", category: "backend", icon: "https://cdn.simpleicons.org/fastapi/009688", description: "Async APIs" },
-  { name: "Node.js", key: "N", category: "backend", icon: "https://cdn.simpleicons.org/nodedotjs/5FA04E", description: "Runtime" },
-  { name: "Flask", key: "L", category: "backend", icon: "https://cdn.simpleicons.org/flask/ffffff", description: "Micro-framework", mono: true },
-
-  { name: "React", key: "R", category: "frontend", icon: "https://cdn.simpleicons.org/react/61DAFB", description: "UI library" },
-  { name: "TypeScript", key: "T", category: "frontend", icon: "https://cdn.simpleicons.org/typescript/3178C6", description: "Typed JavaScript" },
-  { name: "Next.js", key: "X", category: "frontend", icon: "https://cdn.simpleicons.org/nextdotjs/ffffff", description: "React framework", mono: true },
-  { name: "JavaScript", key: "J", category: "frontend", icon: "https://cdn.simpleicons.org/javascript/F7DF1E", description: "Language" },
-  { name: "Tailwind", key: "W", category: "frontend", icon: "https://cdn.simpleicons.org/tailwindcss/06B6D4", description: "Styling" },
-  { name: "React Native", key: "V", category: "frontend", icon: "https://cdn.simpleicons.org/react/61DAFB", description: "Mobile apps" },
-  { name: "Figma", key: "I", category: "frontend", icon: "https://cdn.simpleicons.org/figma/F24E1E", description: "UI/UX design" },
-
-  { name: "PostgreSQL", key: "Q", category: "data", icon: "https://cdn.simpleicons.org/postgresql/4169E1", description: "Relational DB" },
-  { name: "MongoDB", key: "M", category: "data", icon: "https://cdn.simpleicons.org/mongodb/47A248", description: "Document DB" },
-  { name: "MySQL", key: "Y", category: "data", icon: "https://cdn.simpleicons.org/mysql/4479A1", description: "SQL engine" },
-  { name: "Supabase", key: "S", category: "data", icon: "https://cdn.simpleicons.org/supabase/3FCF8E", description: "BaaS & Postgres" },
-  { name: "Redis", key: "E", category: "data", icon: "https://cdn.simpleicons.org/redis/DC382D", description: "In-memory cache" },
-
-  { name: "AWS", key: "A", category: "cloud", icon: "https://cdn.jsdelivr.net/npm/simple-icons@v11/icons/amazonaws.svg", description: "Cloud infra", mono: true },
-  { name: "Docker", key: "C", category: "cloud", icon: "https://cdn.simpleicons.org/docker/2496ED", description: "Containers" },
-  { name: "GitHub Actions", key: "H", category: "cloud", icon: "https://cdn.simpleicons.org/githubactions/2088FF", description: "CI/CD pipelines" },
-  { name: "Git", key: "G", category: "cloud", icon: "https://cdn.simpleicons.org/git/F05032", description: "Version control" },
-
-  { name: "Gemini", key: "U", category: "ai", icon: "https://cdn.simpleicons.org/googlegemini/8E75B2", description: "LLMs & multimodal" },
+const GROUPS: { label: string; tools: Tool[] }[] = [
+  {
+    label: "Backend",
+    tools: [
+      { name: "Python", note: "My default for services, data work and glue.", match: ["python", "django", "fastapi", "flask"] },
+      { name: "Django", note: "Batteries-included backends with a real admin.", match: ["django"] },
+      { name: "FastAPI", note: "Typed, async APIs that document themselves.", match: ["fastapi"] },
+      { name: "Node.js", note: "APIs and workers when the team lives in TypeScript.", match: ["node", "nodejs", "express"] },
+      { name: "Flask", note: "Small services that should stay small.", match: ["flask"] },
+    ],
+  },
+  {
+    label: "Frontend",
+    tools: [
+      { name: "React", note: "Interfaces that stay fast as they grow.", match: ["react", "reactjs", "nextjs", "next"] },
+      { name: "TypeScript", note: "Types first, so refactors stay boring.", match: ["typescript", "ts"] },
+      { name: "Next.js", note: "Server-rendered React with good defaults.", match: ["nextjs", "next"] },
+      { name: "Tailwind", note: "A design system written in the markup.", match: ["tailwind", "tailwindcss"] },
+      { name: "React Native", note: "One codebase on two phones.", match: ["reactnative"] },
+      { name: "Figma", note: "Where I sketch before I build.", match: ["figma"] },
+    ],
+  },
+  {
+    label: "Data",
+    tools: [
+      { name: "PostgreSQL", note: "The first answer to most storage questions.", match: ["postgresql", "postgres", "awsrds", "supabase"] },
+      { name: "Supabase", note: "Postgres with auth and realtime included.", match: ["supabase"] },
+      { name: "Graph databases", note: "When the relationships are the data.", match: ["falkordb", "graphdatabase", "neo4j"] },
+      { name: "MongoDB", note: "Documents, when the shape keeps moving.", match: ["mongodb", "mongo"] },
+      { name: "Redis", note: "Caches, queues and rate limits.", match: ["redis"] },
+    ],
+  },
+  {
+    label: "Infra & AI",
+    tools: [
+      { name: "AWS", note: "Compute, storage and managed databases.", match: ["aws", "awsrds", "awslambda", "ec2", "s3"] },
+      { name: "Docker", note: "Same container on my laptop and in prod.", match: ["docker"] },
+      { name: "CI/CD", note: "GitHub Actions pipelines that gate every merge.", match: ["githubactions", "cicd", "devops"] },
+      { name: "LLMs", note: "Gemini and friends, wired into real workflows.", match: ["gemini", "ai", "aiagents", "llm", "openai", "genai"] },
+    ],
+  },
 ];
 
-const rows: { category: Category; label: string; glyph: string }[] = [
-  { category: "backend", label: "Backend", glyph: "⇥" },
-  { category: "frontend", label: "Frontend", glyph: "⇪" },
-  { category: "data", label: "Data", glyph: "⌥" },
-  { category: "cloud", label: "Cloud", glyph: "⇧" },
-  { category: "ai", label: "AI", glyph: "⌘" },
-];
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 
-type Readout =
-  | { kind: "idle" }
-  | { kind: "tool"; tech: TechSkill }
-  | { kind: "group"; category: Category; label: string };
-
-let audioCtx: AudioContext | null = null;
-
-/** A short filtered noise burst — sounds like a mechanical switch bottoming out. */
-const playClick = () => {
-  try {
-    audioCtx ??= new AudioContext();
-    const ctx = audioCtx;
-    const length = Math.floor(ctx.sampleRate * 0.035);
-    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, 5);
-    const source = ctx.createBufferSource();
-    source.buffer = buffer;
-    const filter = ctx.createBiquadFilter();
-    filter.type = "bandpass";
-    filter.frequency.value = 1800 + Math.random() * 900;
-    filter.Q.value = 0.9;
-    const gain = ctx.createGain();
-    gain.gain.value = 0.6;
-    source.connect(filter).connect(gain).connect(ctx.destination);
-    source.start();
-  } catch {
-    /* Audio is a nicety; ignore unsupported environments. */
-  }
-};
-
-const Keycap = ({
-  tech,
-  pressed,
-  lit,
-  onPress,
-  onRelease,
-  onHover,
-}: {
-  tech: TechSkill;
-  pressed: boolean;
-  lit: boolean;
-  onPress: () => void;
-  onRelease: () => void;
-  onHover: () => void;
-}) => (
-  <button
-    type="button"
-    data-pressed={pressed}
-    data-lit={lit}
-    onPointerDown={onPress}
-    onPointerUp={onRelease}
-    onPointerLeave={onRelease}
-    onPointerEnter={(e) => e.pointerType === "mouse" && onHover()}
-    onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onPress()}
-    onKeyUp={onRelease}
-    aria-label={`${tech.name}: ${tech.description}. Shortcut ${tech.key}`}
-    className="keycap flex h-[var(--u)] min-w-0 flex-col justify-between p-2 text-left sm:min-w-[var(--u)] sm:flex-1 sm:p-2.5"
-  >
-    <span className="flex w-full items-start justify-between">
-      <img
-        src={tech.icon}
-        alt=""
-        loading="lazy"
-        className={`h-4 w-4 object-contain sm:h-5 sm:w-5 ${tech.mono ? "brightness-0 invert" : ""}`}
-        onError={(e) => ((e.target as HTMLImageElement).style.visibility = "hidden")}
-      />
-      <span className="font-mono text-[10px] leading-none text-white/35">{tech.key}</span>
-    </span>
-    <span className="line-clamp-2 break-words text-[9.5px] font-medium leading-[1.15] tracking-tight sm:text-[11px]">{tech.name}</span>
-  </button>
-);
+const evidenceFor = (tool: Tool, projects: Project[]) =>
+  projects.filter((p) => {
+    const terms = new Set([...p.tags, ...(p.stack ?? []).map((s) => s.name)].map(norm));
+    return tool.match.some((m) => terms.has(m));
+  });
 
 const TechStack = () => {
-  const sectionRef = useRef<HTMLElement>(null);
-  const inView = useInView(sectionRef, { amount: 0.35 });
-  const [pressed, setPressed] = useState<string | null>(null);
-  const [litGroup, setLitGroup] = useState<Category | null>(null);
-  const [readout, setReadout] = useState<Readout>({ kind: "idle" });
-  const [sound, setSound] = useState(false);
-  const [presses, setPresses] = useState(0);
-  const litTimer = useRef<ReturnType<typeof setTimeout>>();
+  const { data: projects = [] } = useProjects();
+  const [selected, setSelected] = useState<Project | null>(null);
 
-  const pressTool = useCallback(
-    (tech: TechSkill) => {
-      setPressed(tech.name);
-      setReadout({ kind: "tool", tech });
-      setPresses((n) => n + 1);
-      if (sound) playClick();
-    },
-    [sound]
+  const counts = useMemo(() => {
+    const map = new Map<string, Project[]>();
+    GROUPS.forEach((g) => g.tools.forEach((t) => map.set(t.name, evidenceFor(t, projects))));
+    return map;
+  }, [projects]);
+
+  // Start on whichever tool has the most proof behind it.
+  const best = useMemo(
+    () => [...counts.entries()].sort((a, b) => b[1].length - a[1].length)[0]?.[0] ?? "Python",
+    [counts]
   );
-
-  const pressGroup = (row: (typeof rows)[number]) => {
-    setPressed(row.category);
-    setLitGroup(row.category);
-    setReadout({ kind: "group", category: row.category, label: row.label });
-    if (sound) playClick();
-    clearTimeout(litTimer.current);
-    litTimer.current = setTimeout(() => setLitGroup(null), 1400);
-  };
-
-  const shuffle = () => {
-    pressTool(techSkills[Math.floor(Math.random() * techSkills.length)]);
-    setPressed("shuffle");
-  };
-
-  const release = () => setPressed(null);
-
-  // Physical keyboard: typing a letter presses the matching cap while the section is on screen.
-  useEffect(() => {
-    if (!inView) return;
-    const isTyping = (el: EventTarget | null) =>
-      el instanceof HTMLElement && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return;
-      const tech = techSkills.find((t) => t.key === e.key.toUpperCase());
-      if (tech) pressTool(tech);
-    };
-    const onKeyUp = () => setPressed(null);
-
-    window.addEventListener("keydown", onKeyDown);
-    window.addEventListener("keyup", onKeyUp);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener("keyup", onKeyUp);
-    };
-  }, [inView, pressTool]);
-
-  useEffect(() => () => clearTimeout(litTimer.current), []);
-
-  const groupTools = readout.kind === "group" ? techSkills.filter((t) => t.category === readout.category) : [];
+  const [picked, setPicked] = useState<string | null>(null);
+  const activeName = picked ?? best;
+  const active = GROUPS.flatMap((g) => g.tools).find((t) => t.name === activeName)!;
+  const proof = counts.get(activeName) ?? [];
 
   return (
-    <section id="techstack" ref={sectionRef} className="relative w-full overflow-hidden bg-[#040404] px-5 py-24 sm:px-8 md:py-36">
-      <div className="flex flex-col gap-8 md:flex-row md:items-end md:justify-between">
-        <div>
-          <SectionLabel index="04">Stack</SectionLabel>
-          <h2 className="mt-8 text-[clamp(2.5rem,6vw,5.5rem)] font-semibold leading-[0.92] tracking-[-0.05em] text-white">
-            The <span className="font-serif font-normal italic text-[#f0eadd]">toolkit</span>
-          </h2>
-        </div>
-        <p className="max-w-xs text-sm text-white/50 md:text-right">
-          Go ahead and type. Every key on your keyboard maps to a tool I use. On a phone, tap the caps.
+    <Sheet id="techstack" tone="ink">
+      <div className="px-5 pb-32 pt-24 sm:px-10 md:pb-44 md:pt-36">
+        <Eyebrow tone="bone" note="and the work that backs it up">Toolkit</Eyebrow>
+        <h2 className="mt-8 max-w-5xl font-display text-[clamp(2.6rem,6vw,6rem)] font-semibold leading-[0.95] tracking-[-0.05em]">
+          Tools I reach for, with receipts.
+        </h2>
+        <p className="mt-6 max-w-md text-[15px] leading-relaxed text-bone/55">
+          The small number beside each tool counts the published projects that use it. Pick one to see the proof.
         </p>
+
+        <div className="mt-16 grid grid-cols-1 gap-12 md:mt-24 md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] md:gap-16">
+          {/* The index */}
+          <div className="space-y-10 md:space-y-12">
+            {GROUPS.map((group) => (
+              <div key={group.label} className="grid gap-3 border-t border-bone/10 pt-5 md:grid-cols-[8rem_1fr] md:gap-6">
+                <p className="text-[13px] text-bone/45 md:pt-3">{group.label}</p>
+                <p className="font-display text-[clamp(1.9rem,3.5vw,3.3rem)] leading-[1.15] tracking-[-0.035em]">
+                  {group.tools.map((tool, i) => {
+                    const n = counts.get(tool.name)?.length ?? 0;
+                    const isActive = tool.name === activeName;
+                    return (
+                      <Fragment key={tool.name}>
+                      <span className="whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => setPicked(tool.name)}
+                          onPointerEnter={(e) => e.pointerType === "mouse" && setPicked(tool.name)}
+                          aria-pressed={isActive}
+                          className={`relative font-medium transition-colors duration-300 ${
+                            isActive ? "text-butter" : "text-bone/80 hover:text-bone"
+                          }`}
+                        >
+                          {tool.name}
+                          <span className={`relative -top-[1.15em] ml-0.5 align-baseline font-code text-[0.3em] font-normal ${isActive ? "text-butter" : "text-bone/40"}`}>
+                            {n || "–"}
+                          </span>
+                          {isActive && (
+                            <motion.span
+                              layoutId="tool-underline"
+                              transition={{ type: "spring", stiffness: 400, damping: 34 }}
+                              className="absolute -bottom-0.5 left-0 right-[0.6em] h-[3px] rounded-full bg-butter"
+                            />
+                          )}
+                        </button>
+                        {i < group.tools.length - 1 && <span className="text-bone/20">,</span>}
+                      </span>{" "}
+                      </Fragment>
+                    );
+                  })}
+                </p>
+              </div>
+            ))}
+          </div>
+
+          {/* Evidence panel: sticky beside the index on desktop, pinned to the bottom on phones */}
+          <aside className="sticky bottom-3 z-10 self-end md:bottom-auto md:top-28 md:self-start">
+            <div className="rounded-[24px] bg-bone p-5 text-ink shadow-[0_30px_80px_-30px_rgba(0,0,0,0.8)] md:p-7">
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={activeName}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -10 }}
+                  transition={{ duration: 0.3, ease }}
+                >
+                  <div className="flex items-baseline justify-between gap-4">
+                    <h3 className="font-display text-[clamp(1.8rem,3vw,2.8rem)] font-semibold leading-none tracking-[-0.04em]">{active.name}</h3>
+                    <span className="shrink-0 font-code text-[11px] text-ink/50">
+                      {proof.length} {proof.length === 1 ? "project" : "projects"}
+                    </span>
+                  </div>
+                  <p className="mt-3 text-[15px] leading-relaxed text-ink/65">{active.note}</p>
+
+                  {proof.length > 0 ? (
+                    <ul className="mt-5 flex gap-2 overflow-x-auto hide-scrollbar md:mt-6 md:flex-col md:gap-0 md:overflow-visible md:border-t md:border-ink/10">
+                      {proof.map((p) => (
+                        <li key={p.id} className="shrink-0 md:border-b md:border-ink/10">
+                          <button
+                            type="button"
+                            onClick={() => setSelected(p)}
+                            className="group flex w-56 items-center gap-3 rounded-2xl bg-ink/[0.04] p-2 text-left md:w-full md:rounded-none md:bg-transparent md:px-0 md:py-3"
+                          >
+                            <span className="h-11 w-16 shrink-0 overflow-hidden rounded-lg bg-sand">
+                              {p.images?.[0] && (
+                                <img src={getOptimizedImageUrl(p.images[0], 200)} alt="" loading="lazy" className="h-full w-full object-cover object-top" />
+                              )}
+                            </span>
+                            <span className="min-w-0 flex-1 truncate text-[15px] font-medium">{splitTitle(p.title)[0].split(":")[0]}</span>
+                            <ArrowUpRight className="h-4 w-4 shrink-0 text-ink/40 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-ink" />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="mt-5 border-t border-ink/10 pt-4 text-[14px] text-ink/50">
+                      Not in a public project yet. Used at work and in experiments.
+                    </p>
+                  )}
+                </motion.div>
+              </AnimatePresence>
+            </div>
+          </aside>
+        </div>
       </div>
 
-      <motion.div
-        initial={{ opacity: 0, y: 60, rotateX: 18 }}
-        whileInView={{ opacity: 1, y: 0, rotateX: 0 }}
-        viewport={{ once: true, amount: 0.2 }}
-        transition={{ duration: 1.2, ease: [0.16, 1, 0.3, 1] }}
-        style={{ transformPerspective: 1600 }}
-        className="chassis mx-auto mt-14 w-full max-w-[1040px] p-3 sm:p-5 md:mt-20"
-      >
-        {/* Top deck: display + controls */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-stretch">
-          <div className="oled relative min-h-[132px] flex-1 overflow-hidden rounded-2xl p-4 font-mono sm:p-5" aria-live="polite">
-            <div className="flex items-center justify-between text-[10px] uppercase tracking-[0.2em] text-[#f0eadd]/45">
-              <span>toolkit.v26</span>
-              <span className="tabular-nums">
-                {String(presses).padStart(4, "0")} presses · {techSkills.length} tools
-              </span>
-            </div>
-
-            <AnimatePresence mode="popLayout" initial={false}>
-              {readout.kind === "idle" && (
-                <motion.div key="idle" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="mt-5">
-                  <p className="text-2xl text-[#f0eadd] sm:text-3xl">
-                    PRESS ANY KEY<span className="animate-blink">_</span>
-                  </p>
-                  <p className="mt-2 text-[11px] text-[#f0eadd]/45">Try R, P or Q. Modifiers light up a whole group.</p>
-                </motion.div>
-              )}
-              {readout.kind === "tool" && (
-                <motion.div
-                  key={readout.tech.name + presses}
-                  initial={{ opacity: 0, x: -6 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.15 }}
-                  className="mt-5 flex items-end justify-between gap-4"
-                >
-                  <div className="min-w-0">
-                    <p className="text-[10px] uppercase tracking-[0.2em] text-[#B6443A]">
-                      [{readout.tech.category}] · key {readout.tech.key}
-                    </p>
-                    <p className="mt-1 truncate text-2xl text-[#f0eadd] sm:text-4xl">{readout.tech.name}</p>
-                    <p className="mt-1 text-[11px] text-[#f0eadd]/55">{readout.tech.description}</p>
-                  </div>
-                  <img
-                    src={readout.tech.icon}
-                    alt=""
-                    className={`h-12 w-12 shrink-0 object-contain opacity-90 sm:h-16 sm:w-16 ${readout.tech.mono ? "brightness-0 invert" : ""}`}
-                  />
-                </motion.div>
-              )}
-              {readout.kind === "group" && (
-                <motion.div key={readout.category} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} className="mt-5">
-                  <p className="text-[10px] uppercase tracking-[0.2em] text-[#B6443A]">group · {groupTools.length} tools</p>
-                  <p className="mt-1 text-2xl text-[#f0eadd] sm:text-4xl">{readout.label}</p>
-                  <p className="mt-1 truncate text-[11px] text-[#f0eadd]/55">{groupTools.map((t) => t.name).join(" / ")}</p>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-
-          <div className="flex items-center justify-between gap-4 rounded-2xl px-2 sm:w-44 sm:flex-col sm:items-stretch sm:justify-between sm:py-1">
-            <div className="speaker-grill h-10 flex-1 rounded-xl sm:h-auto sm:flex-1" aria-hidden />
-            <button
-              type="button"
-              onClick={() => setSound((s) => !s)}
-              aria-pressed={sound}
-              className="flex items-center justify-between gap-3 font-mono text-[10px] uppercase tracking-[0.18em] text-white/50"
-            >
-              Sound
-              <span className={`relative h-5 w-9 rounded-full transition-colors ${sound ? "bg-[#B6443A]" : "bg-white/10"}`}>
-                <span
-                  className={`absolute top-0.5 h-4 w-4 rounded-full bg-[#f0eadd] shadow transition-all ${sound ? "left-[18px]" : "left-0.5"}`}
-                />
-              </span>
-            </button>
-          </div>
-        </div>
-
-        {/* Key well */}
-        <div className="key-well mt-3 flex flex-col gap-2 rounded-2xl p-2 [--u:62px] sm:mt-4 sm:gap-2.5 sm:p-4 sm:[--u:78px] lg:[--u:88px]">
-          {rows.map((row) => {
-            const tools = techSkills.filter((t) => t.category === row.category);
-            // Phones lay each row on a 4-wide grid; blank caps pad the last line like a real board.
-            const cells = 1 + tools.length + (row.category === "ai" ? 2 : 0);
-            const blanks = (4 - (cells % 4)) % 4;
-            return (
-              <div key={row.category} className="grid grid-cols-4 gap-2 sm:flex sm:flex-wrap sm:gap-2.5">
-                <button
-                  type="button"
-                  data-pressed={pressed === row.category}
-                  onPointerDown={() => pressGroup(row)}
-                  onPointerUp={release}
-                  onPointerLeave={release}
-                  onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && pressGroup(row)}
-                  onKeyUp={release}
-                  className="keycap keycap-paper flex h-[var(--u)] shrink-0 flex-col sm:w-[calc(var(--u)*1.6)] justify-between p-2 text-left sm:p-2.5"
-                  aria-label={`Highlight ${row.label} tools`}
-                >
-                  <span className="text-sm leading-none text-black/50">{row.glyph}</span>
-                  <span className="font-mono text-[10px] font-medium uppercase tracking-wider">{row.label}</span>
-                </button>
-
-                {tools.map((tech) => (
-                    <Keycap
-                      key={tech.name}
-                      tech={tech}
-                      pressed={pressed === tech.name}
-                      lit={litGroup === tech.category}
-                      onPress={() => pressTool(tech)}
-                      onRelease={release}
-                      onHover={() => setReadout({ kind: "tool", tech })}
-                    />
-                  ))}
-
-                {row.category === "ai" && (
-                  <button
-                    type="button"
-                    data-pressed={pressed === "shuffle"}
-                    onPointerDown={shuffle}
-                    onPointerUp={release}
-                    onPointerLeave={release}
-                    onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && shuffle()}
-                    onKeyUp={release}
-                    className="keycap keycap-brick col-span-2 flex h-[var(--u)] items-end sm:min-w-[calc(var(--u)*2)] sm:flex-[3] justify-between p-2 sm:p-2.5"
-                  >
-                    <span className="font-mono text-[10px] font-medium uppercase tracking-wider">Shuffle</span>
-                    <span className="font-mono text-[10px] text-white/60">rand()</span>
-                  </button>
-                )}
-
-                {Array.from({ length: blanks }, (_, i) => (
-                  <span key={i} aria-hidden className="keycap h-[var(--u)] opacity-50 sm:hidden" />
-                ))}
-              </div>
-            );
-          })}
-        </div>
-      </motion.div>
-    </section>
+      <CaseStudyDialog project={selected} onClose={() => setSelected(null)} />
+    </Sheet>
   );
 };
 

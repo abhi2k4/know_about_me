@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { AnimatePresence, motion, useScroll, useSpring } from "framer-motion";
 import { ArrowUpRight } from "lucide-react";
-import Logo from "@/components/Logo";
 import LocalTime from "@/components/LocalTime";
 import { useCommandMenu } from "@/components/CommandMenu";
 import { useGoToSection } from "@/hooks/useGoToSection";
@@ -15,6 +14,36 @@ const PAGE_LABELS: Record<string, string> = {
 
 const spring = { type: "spring", stiffness: 420, damping: 34 } as const;
 
+const mumbaiTime = () => {
+  const [h, m] = new Date()
+    .toLocaleTimeString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" })
+    .split(":")
+    .map(Number);
+  return { h, m };
+};
+
+/** A tiny analog clock showing the time in Mumbai; the minute hand eases to each new minute. */
+const MiniClock = () => {
+  const [{ h, m }, setTime] = useState(mumbaiTime);
+  useEffect(() => {
+    const id = setInterval(() => setTime(mumbaiTime()), 15000);
+    return () => clearInterval(id);
+  }, []);
+  const hourDeg = (h % 12) * 30 + m * 0.5;
+  const minDeg = m * 6;
+  return (
+    <svg viewBox="0 0 36 36" className="h-9 w-9 shrink-0 transition-transform duration-500 group-hover:rotate-[-8deg]" aria-hidden>
+      <circle cx="18" cy="18" r="17" fill="none" stroke="currentColor" strokeOpacity="0.35" />
+      {[0, 90, 180, 270].map((d) => (
+        <line key={d} x1="18" y1="3.5" x2="18" y2="6" stroke="currentColor" strokeOpacity="0.5" strokeWidth="1.4" strokeLinecap="round" transform={`rotate(${d} 18 18)`} />
+      ))}
+      <line x1="18" y1="18" x2="18" y2="10.5" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" transform={`rotate(${hourDeg} 18 18)`} style={{ transition: "transform 1s cubic-bezier(0.16,1,0.3,1)" }} />
+      <line x1="18" y1="18" x2="18" y2="7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" transform={`rotate(${minDeg} 18 18)`} style={{ transition: "transform 1s cubic-bezier(0.16,1,0.3,1)" }} />
+      <circle cx="18" cy="18" r="1.8" fill="#FF5A36" />
+    </svg>
+  );
+};
+
 const Header = () => {
   const { pathname } = useLocation();
   const isHome = pathname === "/";
@@ -22,6 +51,8 @@ const Header = () => {
   const { setOpen: setMenuOpen } = useCommandMenu();
   const [active, setActive] = useState("home");
   const [expanded, setExpanded] = useState(false);
+  // Tone of the section currently sitting under the header, so the chrome can flip ink/bone.
+  const [onLight, setOnLight] = useState(false);
 
   const { scrollYProgress } = useScroll();
   const progress = useSpring(scrollYProgress, { stiffness: 200, damping: 30, restDelta: 0.001 });
@@ -44,30 +75,79 @@ const Header = () => {
     return () => observer.disconnect();
   }, [isHome]);
 
+  // Sample whatever is painted under the identity block (on every page) and read its nearest data-tone.
+  useEffect(() => {
+    let frame = 0;
+    const sampleTone = () => {
+      frame = 0;
+      const under = document
+        .elementsFromPoint(60, 40)
+        .find((el) => !el.closest("header"))
+        ?.closest<HTMLElement>("[data-tone]");
+      setOnLight(under?.dataset.tone === "light");
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(sampleTone);
+    };
+    sampleTone();
+    // Routes are lazy-loaded; sample again once the page has painted.
+    const late = setTimeout(sampleTone, 400);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      clearTimeout(late);
+      window.removeEventListener("scroll", onScroll);
+      cancelAnimationFrame(frame);
+    };
+  }, [pathname]);
+
+  const light = onLight;
+  const reading = !isHome || active !== "home";
+
   const activeIndex = SECTIONS.findIndex((s) => s.id === active);
   const label = isHome ? SECTIONS[activeIndex]?.label ?? "Index" : PAGE_LABELS[pathname] ?? "Index";
   const indexLabel = isHome ? `0${activeIndex}` : "↩";
 
   return (
-    <header className="pointer-events-none fixed inset-x-0 top-0 z-50">
+    <header className="pointer-events-none fixed inset-x-0 top-0 z-50 font-grotesk">
       {/* Soft fade so the chrome stays legible over content */}
-      <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#040404]/80 to-transparent" />
+      <div
+        className={`absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#040404]/80 to-transparent transition-opacity duration-500 ${
+          isHome && active === "home" ? "opacity-100" : "opacity-0"
+        }`}
+      />
 
       <div className="relative grid grid-cols-[1fr_auto_1fr] items-start gap-3 px-4 pt-4 sm:px-8 sm:pt-6">
-        {/* Identity */}
+        {/* Identity: live Mumbai clock + a name block that changes once you start reading */}
         <button
           onClick={() => goToSection("home")}
-          className="pointer-events-auto group flex items-center gap-3 justify-self-start text-left"
-          aria-label="Abhishek Thormothe — back to top"
+          className={`pointer-events-auto group flex items-center gap-3 justify-self-start text-left transition-colors duration-500 ${
+            light ? "text-ink" : "text-[#f0eadd]"
+          }`}
+          aria-label="Abhishek Thormothe, back to top"
         >
-          <span className="text-[#f0eadd] transition-transform duration-500 group-hover:-rotate-12">
-            <Logo />
-          </span>
-          <span className="hidden flex-col leading-tight sm:flex">
-            <span className="text-[13px] font-semibold tracking-tight text-white">Abhishek Thormothe</span>
-            <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-white/40">
-              Mumbai · <LocalTime /> IST
-            </span>
+          <MiniClock />
+          <span className="relative hidden h-[34px] w-[190px] overflow-hidden sm:block">
+            <AnimatePresence initial={false} mode="popLayout">
+              <motion.span
+                key={reading ? "reading" : "intro"}
+                initial={{ y: "100%", opacity: 0 }}
+                animate={{ y: "0%", opacity: 1 }}
+                exit={{ y: "-100%", opacity: 0 }}
+                transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+                className="absolute inset-0 flex flex-col justify-center leading-[1.15]"
+              >
+                <span className="text-[14px] font-semibold tracking-[-0.01em]">{reading ? "Abhishek T." : "Abhishek Thormothe"}</span>
+                <span className="text-[12.5px] opacity-55">
+                  {reading ? (
+                    <>
+                      <LocalTime seconds={false} /> in Mumbai
+                    </>
+                  ) : (
+                    "Software engineer"
+                  )}
+                </span>
+              </motion.span>
+            </AnimatePresence>
           </span>
         </button>
 
@@ -133,8 +213,7 @@ const Header = () => {
                 aria-label={`Current section: ${label}. Open menu`}
               >
                 <span className="relative flex h-2 w-2">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#B6443A] opacity-60" />
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-[#B6443A]" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-[#FF5A36]" />
                 </span>
                 <span className="relative h-4 w-[92px] overflow-hidden text-left">
                   <AnimatePresence mode="popLayout" initial={false}>
@@ -165,7 +244,7 @@ const Header = () => {
             href="/resume"
             target="_blank"
             rel="noopener noreferrer"
-            className="group hidden h-9 items-center gap-1 rounded-full px-3.5 text-[13px] font-medium text-white/70 transition-colors hover:text-white md:flex"
+            className={`group hidden h-9 items-center gap-1 rounded-full px-3.5 text-[13px] font-medium transition-colors md:flex ${light ? "text-ink/75 hover:text-ink" : "text-white/70 hover:text-white"}`}
           >
             Résumé
             <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
