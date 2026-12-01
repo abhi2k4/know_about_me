@@ -73,7 +73,7 @@ const Card = ({
         onClick={onOpen}
         onPointerEnter={(e) => e.pointerType === "mouse" && onHover(true)}
         onPointerLeave={() => onHover(false)}
-        className={`relative grid h-[80svh] grid-rows-[auto_minmax(0,1fr)] md:grid-rows-1 w-full max-w-[1400px] origin-top cursor-pointer overflow-hidden rounded-[28px] md:cursor-none md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:rounded-[36px] ${theme.card}`}
+        className={`relative grid h-[80svh] grid-rows-[auto_minmax(0,1fr)] md:grid-rows-1 w-full max-w-[1400px] origin-top cursor-pointer will-change-transform overflow-hidden rounded-[28px] md:cursor-none md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:rounded-[36px] ${theme.card}`}
       >
         {/* Copy */}
         <div className="relative z-10 flex flex-col p-6 sm:p-9 md:p-12">
@@ -137,7 +137,7 @@ const Card = ({
         <div className="relative min-h-0 px-4 pb-4 sm:px-6 md:p-8 md:pl-0">
           <motion.div
             style={{ rotate: frameRotate }}
-            className={`relative h-full min-h-[180px] origin-bottom-left overflow-hidden rounded-[18px] p-1.5 shadow-[0_30px_60px_-24px_rgba(0,0,0,0.45)] ${theme.frame}`}
+            className={`relative h-full will-change-transform min-h-[180px] origin-bottom-left overflow-hidden rounded-[18px] p-1.5 shadow-[0_30px_60px_-24px_rgba(0,0,0,0.45)] ${theme.frame}`}
           >
             <div className="flex h-6 items-center gap-1.5 px-2.5">
               <span className="h-2 w-2 rounded-full bg-white/25" />
@@ -158,6 +158,9 @@ const Card = ({
                 <motion.img
                   style={{ y: imgY }}
                   src={getOptimizedImageUrl(project.images[0], 1400)}
+                  srcSet={`${getOptimizedImageUrl(project.images[0], 700)} 700w, ${getOptimizedImageUrl(project.images[0], 1400)} 1400w`}
+                  sizes="(max-width: 767px) 100vw, 55vw"
+                  decoding="async"
                   alt={`${name} screenshot`}
                   loading="lazy"
                   className="absolute inset-x-0 top-0 h-[115%] w-full object-cover object-top"

@@ -18,11 +18,12 @@ const GROUPS: { label: string; tools: Tool[] }[] = [
   {
     label: "Backend",
     tools: [
-      { name: "Python", note: "My default for services, data work and glue.", match: ["python", "django", "fastapi", "flask"] },
-      { name: "Django", note: "Batteries-included backends with a real admin.", match: ["django"] },
+      { name: "Python", note: "My default for services, data work and glue.", match: ["python", "django", "fastapi"] },
       { name: "FastAPI", note: "Typed, async APIs that document themselves.", match: ["fastapi"] },
-      { name: "Node.js", note: "APIs and workers when the team lives in TypeScript.", match: ["node", "nodejs", "express"] },
-      { name: "Flask", note: "Small services that should stay small.", match: ["flask"] },
+      { name: "Node.js", note: "APIs and workers when the team lives in TypeScript.", match: ["node", "nodejs", "express", "nestjs"] },
+      { name: "NestJS", note: "Structured Node backends that scale past one file.", match: ["nestjs"] },
+      { name: "Django", note: "Batteries-included backends with a real admin.", match: ["django"] },
+      { name: "Solidity", note: "Smart contracts, tested before they hold value.", match: ["solidity", "smartcontracts"] },
     ],
   },
   {
@@ -32,27 +33,35 @@ const GROUPS: { label: string; tools: Tool[] }[] = [
       { name: "TypeScript", note: "Types first, so refactors stay boring.", match: ["typescript", "ts"] },
       { name: "Next.js", note: "Server-rendered React with good defaults.", match: ["nextjs", "next"] },
       { name: "Tailwind", note: "A design system written in the markup.", match: ["tailwind", "tailwindcss"] },
+      { name: "Vite", note: "Instant dev servers for single-page apps.", match: ["vite"] },
       { name: "React Native", note: "One codebase on two phones.", match: ["reactnative"] },
-      { name: "Figma", note: "Where I sketch before I build.", match: ["figma"] },
     ],
   },
   {
     label: "Data",
     tools: [
-      { name: "PostgreSQL", note: "The first answer to most storage questions.", match: ["postgresql", "postgres", "awsrds", "supabase"] },
+      { name: "PostgreSQL", note: "The first answer to most storage questions.", match: ["postgresql", "postgres", "awsrds", "supabase", "pglite"] },
       { name: "Supabase", note: "Postgres with auth and realtime included.", match: ["supabase"] },
-      { name: "Graph databases", note: "When the relationships are the data.", match: ["falkordb", "graphdatabase", "neo4j"] },
-      { name: "MongoDB", note: "Documents, when the shape keeps moving.", match: ["mongodb", "mongo"] },
       { name: "Redis", note: "Caches, queues and rate limits.", match: ["redis"] },
+      { name: "Graph databases", note: "When the relationships are the data.", match: ["falkordb", "graphdatabase", "neo4j", "cypher"] },
+      { name: "DataHub", note: "Metadata, lineage and who owns which table.", match: ["datahub"] },
     ],
   },
   {
-    label: "Infra & AI",
+    label: "Infra",
     tools: [
-      { name: "AWS", note: "Compute, storage and managed databases.", match: ["aws", "awsrds", "awslambda", "ec2", "s3"] },
-      { name: "Docker", note: "Same container on my laptop and in prod.", match: ["docker"] },
-      { name: "CI/CD", note: "GitHub Actions pipelines that gate every merge.", match: ["githubactions", "cicd", "devops"] },
-      { name: "LLMs", note: "Gemini and friends, wired into real workflows.", match: ["gemini", "ai", "aiagents", "llm", "openai", "genai"] },
+      { name: "AWS", note: "Compute, storage and managed databases.", match: ["aws", "awsrds", "awsec2", "awss3", "awsbedrock", "awsamplify", "cloudfront"] },
+      { name: "Docker", note: "Same container on my laptop and in prod.", match: ["docker", "dockercompose"] },
+      { name: "Deploys & CI", note: "Pipelines and platforms that ship on every merge.", match: ["githubactions", "cicd", "devops", "vercel", "railway"] },
+      { name: "Keycloak", note: "Single sign-on and roles I don't hand-roll.", match: ["keycloak"] },
+    ],
+  },
+  {
+    label: "AI",
+    tools: [
+      { name: "LLMs", note: "Groq, OpenAI, Gemini and local models, wired into real workflows.", match: ["llm", "ai", "aiagents", "genai", "openai", "gemini", "groq", "ollama", "awsbedrock"] },
+      { name: "Voice AI", note: "Real-time speech in, structured actions out.", match: ["voiceai", "livekit"] },
+      { name: "Machine learning", note: "Models and backtests for the numbers-heavy problems.", match: ["machinelearning", "backtesting"] },
     ],
   },
 ];
