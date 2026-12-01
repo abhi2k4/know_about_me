@@ -464,7 +464,11 @@ html.lenis body {
   transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* === Film grain: a fixed noise layer that keeps flat blacks from looking digital === */
+/* === Film grain: a fixed noise layer that keeps flat blacks from looking digital.
+   Desktop only: a full-screen overlay costs a composite every frame on phones. === */
+@media (hover: none), (pointer: coarse), (max-width: 767px) {
+  body::after { display: none; }
+}
 body::after {
   content: "";
   position: fixed;

@@ -1,5 +1,6 @@
 import { forwardRef, useRef } from "react";
 import { motion, useMotionTemplate, useReducedMotion, useScroll, useTransform } from "framer-motion";
+import { useCoarsePointer } from "@/hooks/useCoarsePointer";
 
 export type Tone = "bone" | "ink" | "cobalt";
 
@@ -19,6 +20,8 @@ export const Sheet = forwardRef<
 >(({ id, tone, className = "", children, first, flatTop, roundBottom }, ref) => {
   const inner = useRef<HTMLDivElement>(null);
   const reduceMotion = useReducedMotion();
+  // Animating clip-path repaints the whole section every frame; phones get plain rounded corners instead.
+  const coarse = useCoarsePointer();
   const { scrollYProgress } = useScroll({ target: inner, offset: ["start end", "start 15%"] });
   const inset = useTransform(scrollYProgress, [0, 1], [reduceMotion || flatTop ? 0 : 3.5, 0]);
   const clipPath = useMotionTemplate`inset(0 ${inset}% 0 ${inset}% round ${flatTop ? "0 0" : "3rem 3rem"} ${roundBottom ? "3rem 3rem" : "0 0"})`;
@@ -27,8 +30,10 @@ export const Sheet = forwardRef<
     <section id={id} ref={ref} data-tone={tone === "bone" ? "light" : "dark"} className={`relative isolate ${first ? "" : "-mt-12"}`}>
       <motion.div
         ref={inner}
-        style={{ clipPath }}
-        className={`relative overflow-x-clip ${TONES[tone]} ${className}`}
+        style={coarse ? undefined : { clipPath }}
+        className={`relative overflow-x-clip ${TONES[tone]} ${
+          coarse ? `${flatTop ? "" : "rounded-t-[2rem]"} ${roundBottom ? "rounded-b-[2rem]" : ""}` : ""
+        } ${className}`}
       >
         {children}
       </motion.div>

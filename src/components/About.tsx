@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { AnimatePresence, motion, useMotionValueEvent, useReducedMotion, useScroll } from "framer-motion";
+import { AnimatePresence, motion, useMotionValueEvent, useReducedMotion, useScroll, useTransform, type MotionValue } from "framer-motion";
 import { Sheet, Eyebrow, ease } from "@/components/revamp/Sheet";
 import { getOptimizedImageUrl } from "@/lib/cloudinary";
 import { useGoToSection } from "@/hooks/useGoToSection";
@@ -80,21 +80,30 @@ const Deck = ({ active }: { active: number }) => (
   </div>
 );
 
+/** One segment of the beat progress bar, driven straight from scroll without re-rendering. */
+const BeatBar = ({ progress, index }: { progress: MotionValue<number>; index: number }) => {
+  const scaleX = useTransform(progress, (v) => Math.max(0, Math.min(1, v * BEATS.length - index)));
+  return (
+    <span className="relative h-1 w-10 overflow-hidden rounded-full bg-ink/10 sm:w-16">
+      <motion.span className="absolute inset-0 origin-left rounded-full bg-ink" style={{ scaleX }} />
+    </span>
+  );
+};
+
 const About = () => {
   const wrap = useRef<HTMLDivElement>(null);
   const reduceMotion = useReducedMotion();
   const goToSection = useGoToSection();
   const [beat, setBeat] = useState(0);
-  const [progress, setProgress] = useState(0);
+  const [photo, setPhoto] = useState(0);
 
+  // Only commit state when the beat or photo index changes; React skips renders for identical values.
   const { scrollYProgress } = useScroll({ target: wrap, offset: ["start start", "end end"] });
   useMotionValueEvent(scrollYProgress, "change", (v) => {
-    setProgress(v);
     setBeat(Math.min(BEATS.length - 1, Math.floor(v * BEATS.length)));
+    // Photos advance a little faster than the lines, so the deck keeps moving within a beat.
+    setPhoto(Math.min(PHOTOS.length - 1, Math.floor(v * PHOTOS.length)));
   });
-
-  // Photos advance a little faster than the lines, so the deck keeps moving within a beat.
-  const photo = Math.min(PHOTOS.length - 1, Math.floor(progress * PHOTOS.length));
 
   return (
     <Sheet id="about" tone="bone" first>
@@ -118,12 +127,7 @@ const About = () => {
           <div className="flex items-end justify-between gap-6">
             <div className="flex gap-1.5" aria-hidden>
               {BEATS.map((_, i) => (
-                <span key={i} className="relative h-1 w-10 overflow-hidden rounded-full bg-ink/10 sm:w-16">
-                  <span
-                    className="absolute inset-0 origin-left rounded-full bg-ink"
-                    style={{ transform: `scaleX(${Math.max(0, Math.min(1, progress * BEATS.length - i))})` }}
-                  />
-                </span>
+                <BeatBar key={i} progress={scrollYProgress} index={i} />
               ))}
             </div>
             <button
